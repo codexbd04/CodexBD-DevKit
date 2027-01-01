@@ -69,12 +69,29 @@ def read_tty_input(prompt_text: str) -> str:
     except OSError:
         return input(prompt_text)
 
+def tool_header(tool_name: str, hint: str = ""):
+    cols = min(shutil.get_terminal_size((72, 24)).columns, 72)
+    inner = max(24, cols - 2)
+    title = f" {BRAND} :: {tool_name} "
+    top = f"{CYAN}╭{title.center(inner, '─')[:inner]}╮{RESET}"
+    meta = f"{DIM}{hint}{RESET}" if hint else ""
+    mid = f"{CYAN}│{RESET} " + pad_ansi(meta, inner - 2) + f" {CYAN}│{RESET}"
+    bot = f"{CYAN}╰{'─' * inner}╯{RESET}"
+    print(f"\n{top}\n{mid}\n{bot}")
+
+def tool_ask(tool_name: str, label: str, hint: str = "") -> str:
+    prompt = f"{BOLD}{MAGENTA}⚡ {CYAN}{BRAND} {YELLOW}[{tool_name}] {GREEN}❯❯ {RESET}{label} "
+    if hint:
+        prompt = f"{BOLD}{MAGENTA}⚡ {CYAN}{BRAND} {YELLOW}[{tool_name}] {DIM}({hint}) {GREEN}❯❯ {RESET}{label} "
+    return read_tty_input(prompt)
+
 def normalize_url(u):
     u = u.strip()
     return u if u.startswith(("http://", "https://")) else "https://" + u
 
 def url_inspector():
-    url = normalize_url(read_tty_input(f"{YELLOW}URL: {RESET}"))
+    tool_header("URL Inspector", "curl -I target | Headers & status")
+    url = normalize_url(tool_ask("URL Inspector", "URL:"))
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "CodexBD-DevKit/2.9"})
         with urllib.request.urlopen(req, timeout=10) as r:
@@ -86,9 +103,10 @@ def url_inspector():
         print(f"{RED}Error:{RESET} {e}")
 
 def http_method_tester():
-    url = normalize_url(read_tty_input(f"{YELLOW}URL: {RESET}"))
-    method = (read_tty_input(f"{YELLOW}Method (GET/POST/HEAD) [GET]: {RESET}").strip().upper() or "GET")
-    data = read_tty_input(f"{YELLOW}Body (optional): {RESET}").encode() if method == "POST" else None
+    tool_header("HTTP Tester", "POST / GET ping | Latency check")
+    url = normalize_url(tool_ask("HTTP Tester", "URL:"))
+    method = (tool_ask("HTTP Tester", "Method:", "GET/POST/HEAD").strip().upper() or "GET")
+    data = tool_ask("HTTP Tester", "Body:", "optional").encode() if method == "POST" else None
     t0 = time.time()
     try:
         req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": "CodexBD-DevKit/2.9"})
@@ -99,7 +117,8 @@ def http_method_tester():
         print(f"{RED}Error:{RESET} {e}")
 
 def dns_ip_lookup():
-    host = read_tty_input(f"{YELLOW}Domain: {RESET}").strip()
+    tool_header("DNS & IP", "resolve host | IP records")
+    host = tool_ask("DNS & IP", "Domain:").strip()
     try:
         infos = socket.getaddrinfo(host, None)
         ips = sorted({i[4][0] for i in infos})
@@ -108,7 +127,8 @@ def dns_ip_lookup():
         print(f"{RED}Error:{RESET} {e}")
 
 def ssl_checker():
-    host = read_tty_input(f"{YELLOW}Domain (e.g. github.com): {RESET}").strip()
+    tool_header("SSL Check", "tls :443 cert | Expiry info")
+    host = tool_ask("SSL Check", "Domain:", "e.g. github.com").strip()
     ctx = ssl.create_default_context()
     try:
         with socket.create_connection((host, 443), timeout=8) as sock:
@@ -120,7 +140,8 @@ def ssl_checker():
         print(f"{RED}Error:{RESET} {e}")
 
 def port_scanner():
-    host = read_tty_input(f"{YELLOW}Host [127.0.0.1]: {RESET}").strip() or "127.0.0.1"
+    tool_header("Port Scan", "tcp ports | Open services")
+    host = tool_ask("Port Scan", "Host:", "default 127.0.0.1").strip() or "127.0.0.1"
     ports = [21, 22, 53, 80, 443, 3000, 4000, 5000, 8000, 8080, 8443]
     for p in ports:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -129,7 +150,8 @@ def port_scanner():
                 print(f"  {GREEN}[OPEN]{RESET} {p}")
 
 def json_tool():
-    raw = read_tty_input(f"{YELLOW}Paste JSON or file path: {RESET}").strip()
+    tool_header("JSON Format", "jq -S . | Pretty & check")
+    raw = tool_ask("JSON Format", "JSON / path:").strip()
     if os.path.isfile(raw):
         raw = open(raw, encoding="utf-8").read()
     try:
@@ -139,7 +161,8 @@ def json_tool():
         print(f"{RED}Invalid JSON:{RESET} {e}")
 
 def json_keys_tool():
-    raw = read_tty_input(f"{YELLOW}Paste JSON: {RESET}").strip()
+    tool_header("JSON Keys", "walk paths | Schema view")
+    raw = tool_ask("JSON Keys", "JSON:").strip()
     try:
         obj = json.loads(raw)
         def walk(x, prefix=""):
@@ -155,7 +178,8 @@ def json_keys_tool():
         print(f"{RED}Error:{RESET} {e}")
 
 def jwt_decoder():
-    token = read_tty_input(f"{YELLOW}JWT Token: {RESET}").strip()
+    tool_header("JWT Decode", "b64 payload | Token inspect")
+    token = tool_ask("JWT Decode", "Token:").strip()
     parts = token.split(".")
     if len(parts) < 2:
         print(f"{RED}Invalid JWT{RESET}")
@@ -169,8 +193,9 @@ def jwt_decoder():
             print(f"{RED}{label} decode error:{RESET} {e}")
 
 def regex_tester():
-    pat = read_tty_input(f"{YELLOW}Regex: {RESET}")
-    txt = read_tty_input(f"{YELLOW}Text: {RESET}")
+    tool_header("Regex Test", "re.findall() | Match pattern")
+    pat = tool_ask("Regex Test", "Pattern:")
+    txt = tool_ask("Regex Test", "Text:")
     try:
         m = re.findall(pat, txt)
         print(f"{GREEN}Matches ({len(m)}):{RESET} {m}")
@@ -178,7 +203,8 @@ def regex_tester():
         print(f"{RED}Error:{RESET} {e}")
 
 def tag_counter():
-    path = read_tty_input(f"{YELLOW}HTML/XML file path: {RESET}").strip()
+    tool_header("Tag Count", "html stats | Top elements")
+    path = tool_ask("Tag Count", "HTML/XML path:").strip()
     if not os.path.isfile(path):
         print(f"{RED}File not found{RESET}")
         return
@@ -191,8 +217,9 @@ def tag_counter():
         print(f"  {CYAN}<{k}>{RESET}: {v}")
 
 def diff_compare():
-    f1 = read_tty_input(f"{YELLOW}File 1 path: {RESET}").strip()
-    f2 = read_tty_input(f"{YELLOW}File 2 path: {RESET}").strip()
+    tool_header("Diff Check", "diff -u a b | File compare")
+    f1 = tool_ask("Diff Check", "File 1:").strip()
+    f2 = tool_ask("Diff Check", "File 2:").strip()
     try:
         a = set(open(f1, encoding="utf-8", errors="ignore").read().splitlines())
         b = set(open(f2, encoding="utf-8", errors="ignore").read().splitlines())
@@ -202,9 +229,9 @@ def diff_compare():
         print(f"{RED}Error:{RESET} {e}")
 
 def codec_tool():
-    print("1) b64enc  2) b64dec  3) urlenc  4) urldec  5) hexenc")
-    c = read_tty_input("Select: ").strip()
-    s = read_tty_input("Text: ")
+    tool_header("Codec Tool", "1:b64enc 2:b64dec 3:urlenc 4:urldec 5:hexenc")
+    c = tool_ask("Codec Tool", "Mode:", "1-5").strip()
+    s = tool_ask("Codec Tool", "Text:")
     ops = {
         "1": lambda x: base64.b64encode(x.encode()).decode(),
         "2": lambda x: base64.b64decode(x.encode()).decode(errors="replace"),
@@ -218,20 +245,23 @@ def codec_tool():
         print(f"{RED}Error:{RESET} {e}")
 
 def hash_tool():
-    s = read_tty_input(f"{YELLOW}Text: {RESET}").encode()
+    tool_header("Hash Gen", "sha256sum | MD5/SHA1/256")
+    s = tool_ask("Hash Gen", "Text:").encode()
     print("MD5   :", hashlib.md5(s).hexdigest())
     print("SHA1  :", hashlib.sha1(s).hexdigest())
     print("SHA256:", hashlib.sha256(s).hexdigest())
 
 def secret_gen():
-    n = int(read_tty_input(f"{YELLOW}Length [32]: {RESET}").strip() or "32")
+    tool_header("Key Gen", "secrets.hex | API & pass")
+    n = int(tool_ask("Key Gen", "Length:", "default 32").strip() or "32")
     alphabet = string.ascii_letters + string.digits + "!@#$%^&*"
     pwd = "".join(secrets.choice(alphabet) for _ in range(n))
     print(f"{GREEN}Secret:{RESET} {pwd}")
     print(f"{GREEN}API Key:{RESET} cbd_{secrets.token_hex(16)}")
 
 def env_scanner():
-    root = read_tty_input(f"{YELLOW}Folder path [.]: {RESET}").strip() or "."
+    tool_header("Env Scan", "scan .env | Leak check")
+    root = tool_ask("Env Scan", "Folder:", "default .").strip() or "."
     patterns = [r"(?i)(api[_-]?key|secret|token|password)\s*=\s*['\"]?[A-Za-z0-9_\-\.]{10,}"]
     hits = 0
     for base, _, files in os.walk(root):
@@ -247,7 +277,8 @@ def env_scanner():
     print(f"Scan complete. Hits: {hits}")
 
 def gh_repo_info():
-    repo = read_tty_input(f"{YELLOW}owner/repo (e.g. codexbd04/CodeXBD-Music-Player): {RESET}").strip()
+    tool_header("GH Repo", "gh api repo | Stars & lang")
+    repo = tool_ask("GH Repo", "owner/repo:", "e.g. codexbd04/CodexBD-DevKit").strip()
     url = f"https://api.github.com/repos/{repo}"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "CodexBD-DevKit/2.9"})
@@ -259,30 +290,34 @@ def gh_repo_info():
         print(f"{RED}Error:{RESET} {e}")
 
 def scaffold_html():
-    name = read_tty_input(f"{YELLOW}Project name [codex-app]: {RESET}").strip() or "codex-app"
+    tool_header("HTML Init", "index.html | Starter app")
+    name = tool_ask("HTML Init", "Project:", "default codex-app").strip() or "codex-app"
     os.makedirs(name, exist_ok=True)
     out = os.path.join(name, "index.html")
     open(out, "w", encoding="utf-8").write(f"""<!doctype html><html><head><meta charset="utf-8"><title>{name}</title></head><body style="background:#05070c;color:#00f5d4;font-family:monospace;padding:2rem"><h1>{name}</h1><p>DEV: {DEV_NAME} ({BRAND})</p></body></html>""")
     print(f"{GREEN}Created:{RESET} {out}")
 
 def sketchware_java():
-    cls = read_tty_input(f"{YELLOW}Class/Snippet name [CodexHelper]: {RESET}").strip() or "CodexHelper"
+    tool_header("Sketchware", "Toast snippet | Java helper")
+    cls = tool_ask("Sketchware", "Class:", "default CodexHelper").strip() or "CodexHelper"
     code = f"""// {BRAND} by {DEV_NAME}
 android.widget.Toast.makeText(getApplicationContext(), "{cls} ready", android.widget.Toast.LENGTH_SHORT).show();
 """
     print(f"{GREEN}Sketchware Add Source Directly snippet:{RESET}\n{code}")
 
 def local_server():
-    port = int(read_tty_input(f"{YELLOW}Port [8080]: {RESET}").strip() or "8080")
+    tool_header("Web Server", "http.server | Local host")
+    port = int(tool_ask("Web Server", "Port:", "default 8080").strip() or "8080")
     handler = http.server.SimpleHTTPRequestHandler
     httpd = http.server.ThreadingHTTPServer(("0.0.0.0", port), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     print(f"{GREEN}Serving at http://127.0.0.1:{port}{RESET}")
-    read_tty_input("Press Enter to stop server...")
+    tool_ask("Web Server", "Press Enter to stop...")
     httpd.shutdown()
 
 def tree_analyzer():
-    root = read_tty_input(f"{YELLOW}Folder [.]: {RESET}").strip() or "."
+    tool_header("Size Map", "du -ah | Largest files")
+    root = tool_ask("Size Map", "Folder:", "default .").strip() or "."
     items = []
     for base, _, files in os.walk(root):
         for fn in files:
@@ -423,7 +458,8 @@ def main():
                 print()
                 TOOLS[int(ch) - 1][3]()
             else:
-                print(f"\n{RED}Invalid choice (01-20 or 00){RESET}")
+                tool_header("Hub Notice", "Invalid choice")
+                print(f"{RED}Invalid choice (01-20 or 00){RESET}")
             read_tty_input(f"\n{YELLOW}Press Enter to return...{RESET}")
         except (EOFError, KeyboardInterrupt):
             sys.stdout.write("\033[0m\n")
