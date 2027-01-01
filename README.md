@@ -18,7 +18,7 @@
 ## Single-Command Install & Run (Termux)
 
 ```bash
-pkg update -y && pkg install -y python git curl openssh nano && curl -fsSL https://raw.githubusercontent.com/codexbd04/CodexBD-DevKit/main/install.sh | bash
+pkg update -y && pkg install -y python git curl openssh nano && curl -fsSL https://raw.githubusercontent.com/codexbd04/CodexBD-DevKit/main/install.sh | bash source ~/.bashrc && devkit
 ```
 
 > **Zero External Pip Dependencies:** `codex_devkit.py` uses Python 3 standard library modules only.
