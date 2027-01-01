@@ -15,13 +15,18 @@
 
 ---
 
-## Single-Command Install & Run (Termux)
+## Single-Command Install & Setup (Termux)
 
 ```bash
-pkg update -y && pkg install -y python git curl openssh nano && curl -fsSL https://raw.githubusercontent.com/codexbd04/CodexBD-DevKit/main/install.sh | bash source ~/.bashrc && devkit
+pkg update -y && pkg install -y python git curl openssh nano && curl -fsSL https://raw.githubusercontent.com/codexbd04/CodexBD-DevKit/main/install.sh | bash
 ```
 
 > **Zero External Pip Dependencies:** `codex_devkit.py` uses Python 3 standard library modules only.
+
+### Load Alias & Launch
+```bash
+source ~/.bashrc && devkit
+```
 
 ### Subsequent Launch
 ```bash
@@ -55,7 +60,7 @@ devkit
 | **19** | Web Server | `http.server` | Local host |
 | **20** | Size Map | `du -ah` | Largest files |
 
-- **`(00) Exit`**: Cleanly exits the hub from the bottom box.
+- **`(00) Exit`**: Cleanly exits the hub and returns to your shell prompt.
 
 ---
 
